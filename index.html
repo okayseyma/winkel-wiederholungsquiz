@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winkel Wiederholungsquiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: ruhige Arbeitsfläche, grosse Schrift für Smartboard, Blau für Bedienung, Grün/Rot nur für Richtig/Falsch.
+   Layout: eine Spalte, Figur zentriert, Antworten als grosse Flächen. */
+:root{--bg:#f3f5f9;--panel:#ffffff;--ink:#14213d;--mut:#55617a;--line:#d3dae6;--acc:#0b63c5;--acc-soft:#e1edfb;--ok:#117a49;--ok-soft:#e0f3e8;--bad:#b3222e;--bad-soft:#fae6e8;--warn:#b45309;--on-acc:#ffffff;--font:'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1524;--panel:#172036;--ink:#e8edf7;--mut:#a3afc7;--line:#2c3957;--acc:#6db1ff;--acc-soft:#1b2c4b;--ok:#4cd08a;--ok-soft:#14352a;--bad:#ff7d88;--bad-soft:#40202a;--warn:#f5b04c;--on-acc:#0b1220;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1524;--panel:#172036;--ink:#e8edf7;--mut:#a3afc7;--line:#2c3957;--acc:#6db1ff;--acc-soft:#1b2c4b;--ok:#4cd08a;--ok-soft:#14352a;--bad:#ff7d88;--bad-soft:#40202a;--warn:#f5b04c;--on-acc:#0b1220;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 20px/1.5 var(--font)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0;line-height:1.2}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:940px;margin:0 auto;padding:24px 16px 72px;display:flex;flex-direction:column;gap:20px}
+.top h1{font-size:36px}
+.top p{margin:6px 0 0;color:var(--mut)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.lv{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:18px 20px;cursor:pointer}
+.lv:hover,.lv:focus-visible{border-color:var(--acc)}
+.lv .st{color:var(--acc);letter-spacing:3px;font-size:22px}
+.lv b{font-size:26px}
+.lv span:last-child{color:var(--mut);font-size:18px}
+.hint{color:var(--mut);font-size:18px;margin:0}
+</style>
+<main class="app">
+  <header class="top">
+    <h1>Winkel messen und zeichnen</h1>
+    <p>Wiederholungsquiz · Klasse 6 · 10 Aufgaben pro Runde</p>
+  </header>
+
+  <section id="start" aria-labelledby="startH">
+    <h2 id="startH" style="font-size:24px;margin-bottom:12px">Wähle dein Niveau</h2>
+    <div class="levels">
+      <button class="lv" data-level="basis"><span class="st">★</span><b>Basis</b><span>Winkelarten erkennen, am Geodreieck ablesen, schätzen</span></button>
+      <button class="lv" data-level="standard"><span class="st">★★</span><b>Standard</b><span>Messen und Zeichnen, richtige Skala, typische Fehler</span></button>
+      <button class="lv" data-level="profi"><span class="st">★★★</span><b>Profi</b><span>Überstumpfe Winkel, Uhrzeiger, Knobeln und Rechnen</span></button>
+    </div>
+    <p class="hint" style="margin-top:14px">Bei jeder Aufgabe siehst du sofort, ob deine Antwort stimmt, und warum. Am Ende zeigt dir das Quiz deine Fehler.</p>
+  </section>
+
+  <section id="play" hidden></section>
+  <section id="end" hidden></section>
+</main>
+
+<style>
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:18px}
+.bar{display:flex;gap:6px;margin:10px 0 18px}
+.seg{flex:1;height:10px;border-radius:5px;background:var(--line)}
+.seg.ok{background:var(--ok)}.seg.bad{background:var(--bad)}.seg.now{background:var(--acc)}
+.q{font-size:28px}
+.subq{margin:6px 0 0;color:var(--mut)}
+.figwrap{margin:10px 0}
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.opt{display:block;width:100%;text-align:left;min-height:60px;padding:12px 16px;border:2px solid var(--line);border-radius:12px;background:var(--panel);font-size:22px;cursor:pointer}
+.opt:hover:not(:disabled),.opt:focus-visible{border-color:var(--acc)}
+.opt:disabled{cursor:default}
+.opt .k{display:inline-block;min-width:28px;color:var(--mut);font-weight:700}
+.opt small{display:block;margin-top:4px;font-size:18px;color:var(--mut)}
+.opt.ok{border-color:var(--ok);background:var(--ok-soft)}
+.opt.bad{border-color:var(--bad);background:var(--bad-soft)}
+.numrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.numrow input{width:170px;height:60px;padding:0 14px;font-size:30px;border:2px solid var(--line);border-radius:12px;background:var(--panel)}
+.numrow input:focus-visible{border-color:var(--acc)}
+.numrow .u{font-size:30px}
+.btn{min-height:54px;padding:10px 26px;border-radius:12px;border:2px solid var(--acc);background:var(--acc);color:var(--on-acc);font-weight:700;font-size:20px;cursor:pointer}
+.btn.sec{background:transparent;color:var(--acc)}
+.btn.step{min-height:48px;padding:6px 16px;background:transparent;color:var(--acc)}
+.btn:disabled{opacity:.45;cursor:default}
+.steps{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.act{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.fb{margin-top:16px;padding:14px 18px;border-radius:12px;border-left:6px solid}
+.fb.ok{background:var(--ok-soft);border-color:var(--ok)}
+.fb.bad{background:var(--bad-soft);border-color:var(--bad)}
+.fb b{display:block}
+.shake{animation:sh .35s}
+@keyframes sh{25%,75%{transform:translateX(-6px)}50%{transform:translateX(6px)}}
+/* Figuren */
+.fg{display:block;max-width:100%;height:auto;margin:6px auto;color:var(--ink)}
+.fg .lg{stroke:var(--ink);stroke-width:3.5;stroke-linecap:round;fill:none}
+.fg .l2{stroke:var(--warn)}
+.fg .tg{stroke:var(--ok);stroke-dasharray:7 6;stroke-width:3}
+.fg .ar{stroke:var(--acc);stroke-width:3;fill:none}
+.fg .vt{fill:var(--ink)}
+.fg .al{fill:var(--acc);font:700 22px var(--font);text-anchor:middle;dominant-baseline:central}
+.fg .pr{fill:var(--acc-soft);fill-opacity:.6;stroke:var(--mut);stroke-width:1.5}
+.fg .t1{stroke:var(--mut);stroke-width:.9}
+.fg .t5{stroke:var(--ink);stroke-width:1.2}
+.fg .t10{stroke:var(--ink);stroke-width:1.8}
+.fg .no,.fg .ni{font:700 11.5px var(--font);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.fg .no{fill:var(--ink)}.fg .ni{fill:var(--acc)}
+.fg .lgd{font:700 13px var(--font);dominant-baseline:central}
+.fg .lo{fill:var(--ink)}.fg .li{fill:var(--acc)}
+.dsvg{touch-action:none;cursor:pointer}
+.hd{fill:var(--warn);stroke:var(--panel);stroke-width:3;cursor:grab}
+/* Ende */
+.score{font-size:56px;font-weight:700;line-height:1}
+.score small{font-size:24px;color:var(--mut);font-weight:400}
+.rev{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.rev .item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel)}
+.rev .item .fg{max-width:340px}
+.rev p{margin:4px 0}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.rules .card{padding:16px 18px}
+.rules h3{font-size:22px;margin:4px 0 6px}
+.lbl{color:var(--mut);font-size:16px;text-transform:none}
+</style>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* ---------- Winkel-Figuren ---------- */
+const D=Math.PI/180, rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
+const sh=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const k=Math.random()*(i+1)|0;[a[i],a[k]]=[a[k],a[i]]}return a};
+const steps=(a,b,s)=>{const r=[];for(let v=a;v<=b;v+=s)r.push(v);return r};
+const P=(cx,cy,r,d)=>[cx+r*Math.cos(d*D),cy-r*Math.sin(d*D)];
+const n1=v=>+v.toFixed(1), xy=p=>n1(p[0])+' '+n1(p[1]);
+const arcD=(cx,cy,r,a0,a1)=>`M${xy(P(cx,cy,r,a0))}A${r} ${r} 0 ${a1-a0>180?1:0} 0 ${xy(P(cx,cy,r,a1))}`;
+function markD(cx,cy,a0,size,r){
+  if(size===90){const p=P(cx,cy,r*.75,a0),q=P(cx,cy,r*.75,a0+90),c=[p[0]+q[0]-cx,p[1]+q[1]-cy];return `M${xy(p)}L${xy(c)}L${xy(q)}`}
+  return arcD(cx,cy,r,a0,a0+size);
+}
+const mark=(cx,cy,a0,size,r)=>`<path class="ar" d="${markD(cx,cy,a0,size,r)}"/>`;
+function angSvg(size,rot,l){
+  const cx=150,cy=100,L=88,e1=P(cx,cy,L,rot),e2=P(cx,cy,L,rot+size),lp=P(cx,cy,size<40?64:48,rot+size/2);
+  return `<svg class="fg" viewBox="0 0 300 200" width="340" role="img" aria-label="Winkel"><path class="lg" d="M${cx} ${cy}L${xy(e1)}M${cx} ${cy}L${xy(e2)}"/>${mark(cx,cy,rot,size,34)}<circle class="vt" cx="${cx}" cy="${cy}" r="4"/><text class="al" x="${n1(lp[0])}" y="${n1(lp[1])}">${l}</text></svg>`;
+}
+function protParts(){
+  const cx=200,cy=195,R=170;let k='',nu='';
+  for(let d=0;d<=180;d++){
+    const m10=d%10===0,m5=d%5===0,len=m10?17:m5?12:7,p=P(cx,cy,R,d),q=P(cx,cy,R-len,d);
+    k+=`<line class="${m10?'t10':m5?'t5':'t1'}" x1="${n1(p[0])}" y1="${n1(p[1])}" x2="${n1(q[0])}" y2="${n1(q[1])}"/>`;
+    if(m10){const o=P(cx,cy,R-31,d),i=P(cx,cy,R-52,d);if(d===0||d===180){o[1]-=9;i[1]-=9}
+      nu+=`<text class="no" x="${n1(o[0])}" y="${n1(o[1])}">${d}</text><text class="ni" x="${n1(i[0])}" y="${n1(i[1])}">${180-d}</text>`}
+  }
+  return {k,nu};
+}
+const BODY='<path class="pr" d="M30 195A170 170 0 0 1 370 195Z"/><rect class="pr" x="30" y="195" width="340" height="14" rx="2"/><path class="t5" d="M200 195V209"/>';
+const LEGEND='<text class="lgd lo" x="12" y="228">Zahlen außen</text><text class="lgd li" x="12" y="246">Zahlen innen</text>';
+function protSvg(t,base,reflex,l){
+  const cx=200,cy=195,Ls=186,a0=base==='r'?0:180,a2=base==='r'?t:180-t,{k,nu}=protParts();
+  const st=reflex?(base==='r'?t:180):(base==='r'?0:180-t),size=reflex?360-t:t;
+  const lr=!reflex&&t<35?98:58,lp=P(cx,cy,lr,st+size/2),e1=P(cx,cy,Ls,a0),e2=P(cx,cy,Ls,a2);
+  return `<svg class="fg" viewBox="0 0 400 262" width="560" role="img" aria-label="Geodreieck mit Winkel">${BODY}${k}<path class="lg" d="M200 195L${xy(e1)}"/><path class="lg l2" d="M200 195L${xy(e2)}"/>${mark(cx,cy,st,size,36)}${nu}<circle class="vt" cx="200" cy="195" r="4"/><text class="al" x="${n1(lp[0])}" y="${n1(lp[1])}">${l}</text>${LEGEND}</svg>`;
+}
+function drawSvg(base){
+  const {k,nu}=protParts(),e1=P(200,195,186,base==='r'?0:180);
+  return `<svg id="dsvg" class="fg dsvg" viewBox="0 0 400 262" width="560" role="img" aria-label="Geodreieck, stelle den farbigen Schenkel ein" tabindex="0">${BODY}${k}<path class="lg" d="M200 195L${xy(e1)}"/><path id="dgh" class="lg tg" d="" visibility="hidden"/><path id="dleg" class="lg l2" d=""/><path id="darc" class="ar" d=""/>${nu}<circle class="vt" cx="200" cy="195" r="4"/><circle id="dh" class="hd" r="12" cx="0" cy="0"/>${LEGEND}</svg>`;
+}
+/* ---------- Inhalte ---------- */
+const LET=['α','β','γ','δ'], side=()=>pick(['r','l']);
+const art=n=>n<90?'spitz':n===90?'recht':n<180?'stumpf':n===180?'gestreckt':'überstumpf';
+const ART={spitz:'spitzer Winkel',recht:'rechter Winkel',stumpf:'stumpfer Winkel',gestreckt:'gestreckter Winkel',überstumpf:'überstumpfer Winkel'};
+const DEF={spitz:'Spitz heißt: kleiner als 90°.',recht:'Recht heißt: genau 90°.',stumpf:'Stumpf heißt: größer als 90° und kleiner als 180°.',gestreckt:'Gestreckt heißt: genau 180°.',überstumpf:'Überstumpf heißt: größer als 180° und kleiner als 360°.'};
+const away90=(a,b,s)=>steps(a,b,s).filter(v=>Math.abs(v-90)>10);
+const mc=(q,r,w1,w2,fig)=>({type:'mc',q,fig,o:[{t:r[0],why:r[1],ok:true},{t:w1[0],why:w1[1]},{t:w2[0],why:w2[1]}]});
+const num=(q,a,why,fig)=>({type:'num',q,a,unit:'°',why,fig});
+const drw=(base,target)=>({type:'draw',base,target,q:`Stelle den Winkel ${target}° ein.`,sub:`Der erste Schenkel liegt ${base==='r'?'rechts':'links'} auf der Null. Ziehe den farbigen Schenkel an die richtige Stelle.`,why:`Bei ${target}° auf der ${base==='r'?'äußeren':'inneren'} Skala.`});
+function readQ(t,base,reflex){
+  const l=pick(LET),ans=reflex?360-t:t,sc=base==='r'?'äußeren':'inneren',zero=base==='r'?'rechts':'links';
+  const why=`Die Null der ${sc} Skala liegt auf dem Schenkel (${zero}). Der andere Schenkel zeigt auf ${t}°. `+(reflex?`Der Winkel ${l} ist überstumpf: 360° − ${t}° = ${ans}°.`:`Der Winkel ist ${art(t)}. Die andere Skala (${180-t}°) passt nicht.`);
+  return num(reflex?`Der Winkel ${l} (Bogen) ist überstumpf. Wie groß ist ${l}?`:`Lies den Winkel ${l} ab. Wie groß ist er?`,ans,why,protSvg(t,base,reflex,l));
+}
+function estQ(s){
+  const c=steps(20,160,20).filter(x=>Math.abs(x-s)>=40),[x,y]=sh(c).slice(0,2);
+  const w=v=>`${v}° ist ${v<s?'zu klein':'zu groß'}. Vergleiche mit dem rechten Winkel: Er hat 90°.`;
+  return mc('Schätze ohne Geodreieck: Wie groß ist der Winkel?',[`${s}°`,`Der Winkel ist ${s<90?'kleiner':'größer'} als ein rechter Winkel (90°). ${s}° passt.`],[`${x}°`,w(x)],[`${y}°`,w(y)],angSvg(s,rnd(0,359),'α'));
+}
+const estQs=n=>sh([25,35,45,60,75,110,120,135,150,160]).slice(0,n).map(estQ);
+const gradQ=(list)=>{const n=pick(list),k=art(n),oth=sh(Object.keys(ART).filter(x=>x!==k&&list.some(v=>art(v)===x))).slice(0,2);
+  return mc(`Ein Winkel ist ${n}° groß. Welche Winkelart ist das?`,[ART[k],DEF[k]],[ART[oth[0]],DEF[oth[0]]],[ART[oth[1]],DEF[oth[1]]])};
+const TERMS=[
+  mc('Wie heißt der Punkt, an dem sich die beiden Schenkel treffen?',['Scheitelpunkt','Dort treffen sich die Schenkel.'],['Mittelpunkt','Von einem Mittelpunkt spricht man bei Kreisen und Strecken.'],['Endpunkt','Die Schenkel haben keinen festen Endpunkt. Sie können beliebig lang sein.']),
+  mc('Wie heißen die beiden Linien, die einen Winkel bilden?',['Schenkel','Die zwei Schenkel öffnen sich vom Scheitelpunkt aus.'],['Scheitel','Der Scheitelpunkt ist der Punkt, an dem sich die Schenkel treffen.'],['Radien','Radien gibt es beim Kreis.']),
+  mc('Womit misst du einen Winkel?',['mit dem Geodreieck','Auf dem Geodreieck sind die Gradskalen.'],['mit dem Lineal','Mit dem Lineal misst du nur Längen.'],['mit dem Zirkel','Mit dem Zirkel zeichnest du Kreise.']),
+  mc('Wie viel Grad hat ein rechter Winkel?',['90°','Ein rechter Winkel ist eine Ecke wie beim Blatt Papier: 90°.'],['45°','45° ist nur ein halber rechter Winkel.'],['180°','180° ist ein gestreckter Winkel.'])
+];
+const STEPS=[
+  mc('Du willst einen Winkel von 50° zeichnen. Was machst du zuerst?',['Ich zeichne einen Schenkel und markiere den Scheitelpunkt.','Der erste Schenkel und der Scheitelpunkt sind der Anfang.'],['Ich zeichne gleich den zweiten Schenkel.','Dafür brauchst du erst den ersten Schenkel und den Scheitelpunkt.'],['Ich schreibe 50° an den Rand.','Die Gradzahl schreibst du erst am Ende an den Bogen.']),
+  mc('Der erste Schenkel ist gezeichnet. Was kommt als Nächstes?',['Ich lege das Geodreieck an: Mitte auf den Scheitelpunkt, Null auf den Schenkel.','Nur so beginnt die Skala bei 0°.'],['Ich lege das Geodreieck irgendwo an.','Dann stimmt die Null nicht und der Winkel wird falsch.'],['Ich zeichne einen beliebigen zweiten Schenkel.','Der zweite Schenkel muss bei der Gradzahl liegen.']),
+  mc('Was machst du ganz am Schluss beim Winkelzeichnen?',['Ich zeichne den zweiten Schenkel, den Bogen und schreibe die Gradzahl dazu.','So ist der Winkel fertig und beschriftet.'],['Ich markiere den Scheitelpunkt.','Das machst du ganz am Anfang.'],['Ich lege das Geodreieck an.','Das machst du in der Mitte der Aufgabe, nicht am Schluss.'])
+];
+const scaleQ=()=>{const b=side(),t=pick(away90(25,155,5)),r=b==='r';
+  return mc('Welche Skala liest du hier ab?',r?['Die äußere Skala','Ihre Null liegt rechts auf dem Schenkel.']:['Die innere Skala','Ihre Null liegt links auf dem Schenkel.'],r?['Die innere Skala','Ihre Null liegt am anderen Ende. Das ist nicht der Schenkel.']:['Die äußere Skala','Ihre Null liegt am anderen Ende. Das ist nicht der Schenkel.'],['Die Skala mit der größeren Zahl','Es kommt nicht auf die Zahl an, sondern darauf, wo die Null liegt.'],protSvg(t,b,false,'α'))};
+const marieQ=()=>mc('Marie misst einen spitzen Winkel und liest 130° ab. Was hat sie falsch gemacht?',['Sie hat die falsche Skala abgelesen.','Spitz heißt: kleiner als 90°. Richtig wären 50°.'],['Die Schenkel waren zu lang.','Die Länge der Schenkel ändert die Winkelgröße nicht.'],['Sie hat den Scheitelpunkt nicht genau auf die Mitte gelegt.','Das ergibt höchstens einen kleinen Fehler, aber nicht 80° Unterschied.']);
+const figQs=()=>sh([
+  mc('Welche Winkelart ist das?',[ART.spitz,DEF.spitz],[ART.recht,'Ein rechter Winkel hat genau 90° und sieht aus wie die Ecke eines Blattes.'],[ART.stumpf,'Ein stumpfer Winkel ist größer als 90°.'],angSvg(pick(steps(20,65,5)),rnd(0,359),'α')),
+  mc('Welche Winkelart ist das?',[ART.stumpf,DEF.stumpf],[ART.spitz,'Ein spitzer Winkel ist kleiner als 90°.'],[ART.gestreckt,'Ein gestreckter Winkel hat 180° und ist eine gerade Linie.'],angSvg(pick(steps(115,160,5)),rnd(0,359),'α')),
+  mc('Welche Winkelart ist das?',[ART.recht,'Das Quadrat im Bogen zeigt: genau 90°.'],[ART.spitz,'Ein spitzer Winkel ist kleiner als 90°.'],[ART.stumpf,'Ein stumpfer Winkel ist größer als 90°.'],angSvg(90,rnd(0,359),'α'))
+]);
+const clockQ=()=>{const h=pick([1,2,3,4,5,7,8,9,10,11]),sm=Math.min(30*h,360-30*h),ds=sh(steps(30,180,30).filter(v=>v!==sm)).slice(0,2);
+  return mc(`Wie groß ist der kleinere Winkel zwischen den Uhrzeigern um ${h} Uhr?`,[`${sm}°`,h<6?`${h} · 30° = ${sm}°. Von Stunde zu Stunde sind es 30°.`:`Von ${h} Uhr bis 12 Uhr sind es ${12-h} · 30° = ${sm}°. Das ist der kleinere Winkel.`],[`${ds[0]}°`,`Das wäre der Winkel um ${ds[0]/30} Uhr.`],[`${ds[1]}°`,`Das wäre der Winkel um ${ds[1]/30} Uhr.`])};
+const fullQ=()=>{const n=pick([210,230,250,290,310]);return num(`Ein Winkel ist ${n}° groß. Wie viele Grad fehlen bis zum Vollwinkel (360°)?`,360-n,`360° − ${n}° = ${360-n}°.`)};
+const reflexQ=t=>mc(`Der Winkel α ist überstumpf. Du misst mit dem Geodreieck ${t}°. Wie groß ist α?`,[`${360-t}°`,`360° − ${t}° = ${360-t}°.`],[`${t}°`,'Das ist der kleinere Winkel, nicht der überstumpfe.'],[`${180+t}°`,`Hier wurde 180° + ${t}° gerechnet. Richtig ist 360° − ${t}°.`],protSvg(t,side(),true,'α'));
+const tomQ=()=>mc('Tom liest 55° ab, Emre liest 125°. Der Winkel ist spitz. Wer hat richtig gemessen?',['Tom','55° ist kleiner als 90°. Emre hat die falsche Skala genommen.'],['Emre','125° wäre stumpf. Der Winkel ist aber spitz.'],['Beide','Ein Winkel hat nur eine Größe. Nur eine Skala passt.']);
+const leftQ=()=>mc('Du zeichnest einen Winkel von 120°. Der erste Schenkel zeigt vom Scheitelpunkt nach links. Welche Skala nimmst du?',['Die Skala, bei der die Null auf dem ersten Schenkel liegt.','Von der Null aus zählst du bis 120°.'],['Immer die äußere Skala.','Welche Skala richtig ist, hängt von der Null ab, nicht von innen oder außen.'],['Die Skala, die ich zuerst sehe.','Das ist Zufall und führt oft zu 60° statt 120°.']);
+
+const BUILD={
+  basis(){
+    const reads=sh(steps(20,160,10).filter(v=>v!==90)).slice(0,3).map(t=>readQ(t,'r',false));
+    return sh([...figQs().slice(0,2),gradQ([35,60,90,120,150]),pick(TERMS),...reads,...estQs(2),drw('r',pick([30,40,50,60,120,130,140,150]))]);
+  },
+  standard(){
+    const reads=sh(steps(15,165,5).filter(v=>v!==90)).slice(0,2).map(t=>readQ(t,side(),false));
+    const ts=sh(away90(25,155,5)).slice(0,2);
+    return sh([...reads,scaleQ(),...sh(STEPS).slice(0,2),gradQ([35,60,90,120,150,180,250]),marieQ(),...estQs(1),drw(side(),ts[0]),drw(side(),ts[1])]);
+  },
+  profi(){
+    const ts=sh(away90(25,155,5));
+    return sh([readQ(ts[0],side(),true),readQ(ts[1],side(),true),readQ(ts[2],side(),false),clockQ(),fullQ(),reflexQ(ts[3]),tomQ(),leftQ(),drw(side(),ts[4]),drw(side(),ts[5])]);
+  }
+};
+const LV={basis:{name:'Basis',stars:'★'},standard:{name:'Standard',stars:'★★'},profi:{name:'Profi',stars:'★★★'}};
+const RULES=[['Merksatz 1','Null auf den Schenkel','Lies an der Skala ab, bei der die Null auf dem Schenkel liegt.'],['Merksatz 2','Spitz, recht, stumpf','Spitz: kleiner als 90°. Recht: genau 90°. Stumpf: zwischen 90° und 180°. Gestreckt: 180°. Überstumpf: mehr als 180°.'],['Typische Falle','Falsche Skala','Prüfe mit dem Auge: Sieht der Winkel spitz aus, muss die Zahl kleiner als 90° sein.']];
+
+/* ---------- Ablauf ---------- */
+const S={level:null,qs:[],i:0,res:[],locked:false,t:90};
+window.__quiz={S,BUILD};
+function start(level){
+  S.level=level;S.qs=BUILD[level]();S.i=0;S.res=[];
+  $('#start').hidden=true;$('#end').hidden=true;$('#play').hidden=false;showQ();window.scrollTo(0,0);
+}
+const bar=()=>S.qs.map((_,k)=>`<span class="seg ${k<S.i?(S.res[k].ok?'ok':'bad'):k===S.i?'now':''}"></span>`).join('');
+function showQ(){
+  const q=S.qs[S.i];S.locked=false;S.t=90;
+  let h=`<div class="card"><div class="meta"><span>Frage ${S.i+1} von ${S.qs.length}</span><span>${LV[S.level].name} ${LV[S.level].stars} · ${S.res.filter(r=>r.ok).length} richtig</span></div><div class="bar" aria-hidden="true">${bar()}</div><h2 class="q">${esc(q.q)}</h2>${q.sub?`<p class="subq">${esc(q.sub)}</p>`:''}`;
+  if(q.type==='draw')h+=`<div class="figwrap">${drawSvg(q.base)}</div><div class="steps">${[['−5',-5],['−1',-1],['+1',1],['+5',5]].map(([l,d])=>`<button class="btn step" data-d="${d}" aria-label="${d>0?'plus':'minus'} ${Math.abs(d)} Grad">${l}°</button>`).join('')}</div><div class="act"><button class="btn" id="check">Prüfen</button></div>`;
+  else{
+    if(q.fig)h+=`<div class="figwrap">${q.fig}</div>`;
+    if(q.type==='mc'){q.sh=sh(q.o);h+=`<div class="opts">${q.sh.map((o,k)=>`<button class="opt" data-k="${k}"><span class="k">${k+1}</span>${esc(o.t)}</button>`).join('')}</div>`}
+    else h+=`<div class="numrow"><input id="num" inputmode="decimal" autocomplete="off" aria-label="Antwort in Grad"><span class="u">°</span><button class="btn" id="check">Prüfen</button></div>`;
+  }
+  h+=`<div id="fb" aria-live="polite"></div><div class="act" id="nextrow"></div></div>`;
+  $('#play').innerHTML=h;
+  if(q.type==='mc')document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>ansMC(+b.dataset.k));
+  if(q.type==='num'){const i=$('#num');$('#check').onclick=ansNum;i.onkeydown=e=>{if(e.key==='Enter')ansNum()};i.focus({preventScroll:true})}
+  if(q.type==='draw')initDraw(q);
+}
+function finishQ(ok,html,you,correct,why){
+  S.locked=true;S.res[S.i]={ok,you,correct,why};
+  $('#fb').innerHTML=`<div class="fb ${ok?'ok':'bad'}"><b>${ok?'Richtig.':'Nicht ganz.'}</b>${html}</div>`;
+  $('#nextrow').innerHTML=`<button class="btn" id="next">${S.i+1<S.qs.length?'Weiter':'Auswertung'}</button>`;
+  const n=$('#next');n.onclick=()=>{S.i++;S.i<S.qs.length?showQ():showEnd()};n.focus();
+  const chk=$('#check');if(chk)chk.disabled=true;
+  const meta=document.querySelector('.meta span:last-child');if(meta)meta.textContent=`${LV[S.level].name} ${LV[S.level].stars} · ${S.res.filter(r=>r.ok).length} richtig`;
+  document.querySelectorAll('.seg')[S.i].className='seg '+(ok?'ok':'bad');
+}
+function ansMC(k){
+  if(S.locked)return;const q=S.qs[S.i],o=q.sh[k],right=q.sh.find(x=>x.ok);
+  document.querySelectorAll('.opt').forEach((b,j)=>{const x=q.sh[j];b.disabled=true;
+    if(x.ok){b.classList.add('ok');b.insertAdjacentHTML('beforeend',`<small>${esc(x.why)}</small>`)}
+    else if(j===k){b.classList.add('bad');b.insertAdjacentHTML('beforeend',`<small>${esc(x.why)}</small>`)}});
+  finishQ(!!o.ok,o.ok?'':`Richtig ist: ${esc(right.t)}`,o.t,right.t,right.why);
+}
+const parseNum=s=>{s=String(s).trim().toLowerCase().replace(/°|grad/g,'').replace(/\s/g,'').replace(',','.');return /^-?\d+(\.\d+)?$/.test(s)?Number(s):null};
+function ansNum(){
+  if(S.locked)return;const q=S.qs[S.i],inp=$('#num'),v=parseNum(inp.value);
+  if(v===null){inp.classList.remove('shake');void inp.offsetWidth;inp.classList.add('shake');inp.focus();return}
+  inp.disabled=true;const ok=v===q.a;
+  finishQ(ok,`${ok?'':`Richtig ist: ${q.a}°. `}${esc(q.why)}`,`${v}°`,`${q.a}°`,q.why);
+}
+function initDraw(q){
+  const svg=$('#dsvg'),leg=$('#dleg'),h=$('#dh'),arc=$('#darc'),base=q.base;let drag=false;
+  const set=t=>{t=Math.max(0,Math.min(180,Math.round(t)));S.t=t;const a=base==='r'?t:180-t,e=P(200,195,186,a),p=P(200,195,174,a),s=base==='r'?0:180-t;
+    leg.setAttribute('d',`M200 195L${xy(e)}`);h.setAttribute('cx',n1(p[0]));h.setAttribute('cy',n1(p[1]));
+    arc.setAttribute('d',t>=1?markD(200,195,s,t,36):'')};
+  const move=e=>{const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const m=pt.matrixTransform(svg.getScreenCTM().inverse());
+    let a=Math.atan2(195-m.y,m.x-200)/D;if(a<0)a=a<-90?180:0;set(base==='r'?a:180-a)};
+  svg.addEventListener('pointerdown',e=>{if(S.locked)return;drag=true;svg.setPointerCapture(e.pointerId);move(e);e.preventDefault()});
+  svg.addEventListener('pointermove',e=>{if(drag&&!S.locked)move(e)});
+  svg.addEventListener('pointerup',()=>{drag=false});svg.addEventListener('pointercancel',()=>{drag=false});
+  svg.addEventListener('keydown',e=>{if(S.locked)return;const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(d){set(S.t+d*(e.shiftKey?5:1));e.preventDefault()}});
+  document.querySelectorAll('.btn.step').forEach(b=>b.onclick=()=>{if(!S.locked)set(S.t+ +b.dataset.d)});
+  $('#check').onclick=()=>{
+    if(S.locked)return;const t=S.t,diff=Math.abs(t-q.target),ok=diff<=3,wrongScale=!ok&&Math.abs(t-(180-q.target))<=3;
+    const g=$('#dgh');g.setAttribute('d',`M200 195L${xy(P(200,195,186,base==='r'?q.target:180-q.target))}`);g.removeAttribute('visibility');
+    const msg=ok?`Du hast ${t}° eingestellt. Gefragt waren ${q.target}°. ${esc(q.why)}`:wrongScale?`Du hast ${t}° eingestellt. Das ist die Zahl der anderen Skala. Gefragt waren ${q.target}°. Starte bei der Null auf dem Schenkel.`:`Du hast ${t}° eingestellt. Gefragt waren ${q.target}°. Der richtige Schenkel ist gestrichelt eingezeichnet. ${esc(q.why)}`;
+    finishQ(ok,msg,`${t}°`,`${q.target}°`,q.why);
+    document.querySelectorAll('.btn.step').forEach(b=>b.disabled=true);
+  };
+  set(90);
+}
+function showEnd(){
+  $('#play').hidden=true;const e=$('#end');e.hidden=false;
+  const n=S.res.filter(r=>r.ok).length,tot=S.qs.length;
+  const msg=n>=9?'Sehr sicher. Du kannst Winkel zuverlässig messen und zeichnen.':n>=7?'Gut. Schau dir unten deine Fehler an.':n>=5?'Noch etwas unsicher. Lies die Merksätze und übe mit dem Arbeitsblatt.':'Übe zuerst mit dem Arbeitsblatt Niveau 1. Starte das Quiz danach noch einmal.';
+  const wrong=S.qs.map((q,k)=>({q,r:S.res[k]})).filter(x=>!x.r.ok);
+  e.innerHTML=`<div class="card"><div class="score">${n}<small> von ${tot} richtig</small></div><p style="margin:10px 0 0">${msg}</p><div class="act"><button class="btn" id="again">Noch einmal (${LV[S.level].name})</button><button class="btn sec" id="other">Anderes Niveau</button></div></div>
+  ${wrong.length?`<div><h2 style="font-size:24px">Das üben wir noch (${wrong.length})</h2><div class="rev">${wrong.map(({q,r})=>`<div class="item"><b>${esc(q.q)}</b>${q.fig?`<div>${q.fig}</div>`:''}<p><span class="lbl">Deine Antwort:</span> ${esc(r.you)}</p><p><span class="lbl">Richtig:</span> <b>${esc(r.correct)}</b></p><p>${esc(r.why)}</p></div>`).join('')}</div></div>`:''}
+  <div><h2 style="font-size:24px">Das merkst du dir</h2><div class="rules">${RULES.map(([a,b,c])=>`<div class="card"><span class="lbl">${esc(a)}</span><h3>${esc(b)}</h3><p style="margin:0">${esc(c)}</p></div>`).join('')}</div></div>`;
+  $('#again').onclick=()=>start(S.level);
+  $('#other').onclick=()=>{e.hidden=true;$('#start').hidden=false;window.scrollTo(0,0)};
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.lv').forEach(b=>b.onclick=()=>start(b.dataset.level));
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  const q=S.qs[S.i];if(!q||q.type!=='mc'||S.locked||$('#play').hidden)return;
+  const k=+e.key-1;if(k>=0&&k<3)ansMC(k);
+});
+</script>
+</body>
+</html>
